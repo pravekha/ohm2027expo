@@ -1,0 +1,91 @@
+// Concept B: Buy Kilometres, Not Buses
+const truckSvg=(c,w)=>`<svg width="${w}" height="${w*.5}" viewBox="0 0 200 100"><rect x="4" y="18" width="130" height="58" rx="8" fill="#9AA5B1"/><path d="M138 34 h34 l22 22 v20 h-56z" fill="${c}"/><rect x="150" y="40" width="22" height="16" rx="3" fill="#0B1B2B" opacity=".55"/><circle cx="40" cy="80" r="14" fill="#0B1B2B"/><circle cx="160" cy="80" r="14" fill="#0B1B2B"/><path d="M66 34 l-8 14 h8 l-4 12 l12-16 h-8 l4-10z" fill="#FFD23F"/></svg>`;
+// Illustrative cost model, ₹ per km. Placeholder values: replace with Ohm-approved figures.
+const TYPES={
+ bus:{name:'City buses',unit:'e-buses',desc:'Public transport routes',km:220,co2:1.05,cost:{'Bus purchase / EMI':22,'Diesel fuel':31,'Drivers + crew':18,'Maintenance':9,'Depot + downtime':6},
+  routes:[['Noida Sec 62 → Connaught Place',1],['ISBT Kashmere Gate → Gurugram',1.12],['Dwarka → Nehru Place',0.95]]},
+ staff:{name:'Staff transport',unit:'e-buses',desc:'Corporate commute fleets',km:160,co2:0.75,cost:{'Bus purchase / EMI':20,'Diesel fuel':24,'Drivers + crew':16,'Maintenance':8,'Depot + downtime':5},
+  routes:[['Gurugram Cyber City shuttle',1],['Noida campus loop',0.9],['Okhla office run',0.85]]},
+ truck:{name:'Freight trucks',unit:'e-trucks',desc:'Fixed-route cargo, like cement',km:250,co2:0.95,cost:{'Truck purchase / EMI':24,'Diesel fuel':34,'Drivers + crew':14,'Maintenance':10,'Depot + downtime':7},
+  routes:[['Cement plant → Delhi depots',1.1],['Bahadurgarh → Narela',0.9],['ICD Tughlakabad → Gurugram',1]]}};
+const FLEETS=[10,20,40,100,200],TERMS=[5,7,10];
+const fresh=()=>({phase:'attract',type:'bus',route:0,fleet:40,term:7,code:null,touch:Date.now(),last:(window.S&&window.S.last)||'Noida → Connaught Place · 40 e-buses · 31% lower cost per km',orders:(window.S&&window.S.orders)||0});
+window.S=fresh();let UI={how:false};
+function calc(){const T=TYPES[S.type],r=T.routes[S.route][1];const parts=Object.entries(T.cost).map(([k,v])=>[k,v*r]);const diesel=parts.reduce((a,[,v])=>a+v,0);
+  const disc=0.70-Math.min(0.05,S.fleet/4000)-(S.term-5)*0.006;const ohm=diesel*disc;const yearKm=S.fleet*T.km*r*300;
+  return {parts,diesel,ohm,pct:Math.round((1-ohm/diesel)*100),yearKm,save:(diesel-ohm)*yearKm/1e7,co2:yearKm*T.co2/1000};}
+const inr=n=>Math.round(n).toLocaleString('en-IN');
+function act(name,arg,data){S.touch=Date.now();
+  if(name==='type'){S.type=arg;S.route=0;S.phase='order';}
+  else if(name==='route')S.route=+arg;
+  else if(name==='fleet')S.fleet=+arg;
+  else if(name==='fleetstep'){const i=FLEETS.indexOf(S.fleet);S.fleet=FLEETS[Math.max(0,Math.min(FLEETS.length-1,(i<0?2:i)+(+arg)))];}
+  else if(name==='term')S.term=+arg;
+  else if(name==='back')S.phase=S.phase==='fare'?'order':'attract';
+  else if(name==='switch')S.phase='fare';
+  else if(name==='print'){S.phase='ticket';S.code=giftCode('OHM');S.orders++;const c=calc(),T=TYPES[S.type];S.last=`${T.routes[S.route][0]} · ${S.fleet} ${T.unit} · ${c.pct}% lower cost per km`;}
+  else if(name==='expert')S.phase='lead';
+  else if(name==='submit'){const c=calc(),T=TYPES[S.type];if(data&&data.contact)store.push('ohm-b_leads',{time:new Date().toLocaleString(),code:S.code,score:`${T.routes[S.route][0]} · ${S.fleet} ${T.unit} · ${S.term}y · -${c.pct}%`,...data});S.phase='thanks';}
+  else if(name==='done'){const keep={last:S.last,orders:S.orders};window.S=fresh();Object.assign(S,keep);}
+}
+function tick(){const idle=Date.now()-S.touch;if(S.phase!=='attract'&&idle>(S.phase==='thanks'?15000:70000)){const keep={last:S.last,orders:S.orders};window.S=fresh();Object.assign(S,keep);}}
+const BEATS=[['The problem','Buying an e-fleet means capex, chargers, depots and risk.'],['The Ohm model','You don\'t buy buses. You buy kilometres.'],['What\'s included','Bus, chargers, depot, crew and maintenance: one fare.'],['Proof','30M+ km run. 99%+ on time in Chennai.'],['Your turn','Order a fleet at the counter below.']];
+const ROWS=[['ELECTRIC BUS','SWITCH · BUILT FOR OHM','INCLUDED'],['CHARGERS','OHM · INSTALLED + RUN','INCLUDED'],['DEPOT','OHM · OPERATED','INCLUDED'],['MAINTENANCE','OHM CREW','INCLUDED'],['YOU PAY','ONE FARE · PER KM','PER KM']];
+const flip=(t,d,c)=>`<span class="flip" style="animation-delay:${d}s;color:${c}">${esc(t)}</span>`;
+const VIEWS={
+ board(){const head=`<div class="ab" style="inset:0;background:#0A0C0E"></div><div class="hdr"><div class="logo" style="color:#FFD23F">ohm</div><div class="tag">S1 · DEPARTURE BOARD · 75"</div></div>`;const T=TYPES[S.type],c=calc();
+  const live=['order','fare','ticket','lead','thanks'].includes(S.phase);
+  if(live){const rows=[['ROUTE',T.routes[S.route][0]],['FLEET',`${S.fleet} ${T.unit}`],['CONTRACT',`${S.term} years`],['DIESEL TODAY',`₹ ${c.diesel.toFixed(0)} / km`],['OHM FARE',S.phase==='order'?'— tap Switch to Ohm —':`₹ ${c.ohm.toFixed(0)} / km  (-${c.pct}%)`]];
+   return {key:'b-live-'+S.phase+S.type+S.route+S.fleet+S.term,html:head+`<div class="ab" style="left:80px;top:150px"><span class="mono" style="font:700 26px 'JetBrains Mono';color:#00D1B2">${S.phase==='ticket'||S.phase==='lead'||S.phase==='thanks'?'● ORDER CONFIRMED':'● NOW ORDERING AT THE COUNTER'}</span></div>
+    ${rows.map(([a,b],i)=>`<div class="ab" style="left:60px;top:${230+i*140}px;width:1800px;height:124px;background:#151719;border-radius:8px;display:flex;align-items:center;padding:0 30px;font:700 52px 'JetBrains Mono'"><span style="width:520px;color:#9AA5B1">${a}</span>${flip(b,i*.08,i===4?'#00D1B2':'#FFD23F')}</div>`).join('')}`};}
+  const i=Math.floor(Date.now()/7000)%BEATS.length;
+  return {key:'b-att-'+i+S.last,html:head+`<div class="ab" style="left:80px;top:140px;width:1760px"><div class="mono" style="font:700 24px 'JetBrains Mono';color:#00D1B2">${i+1} / 5 · ${BEATS[i][0].toUpperCase()}</div><div class="h2 fade" style="margin-top:12px;color:#fff">${esc(BEATS[i][1])}</div></div>
+   ${['WHAT','WHO HANDLES IT','STATUS'].map((h,k)=>`<div class="ab mono" style="left:${[80,640,1420][k]}px;top:345px;font-size:22px;color:#9AA5B1;font-weight:700">${h}</div>`).join('')}
+   ${ROWS.map((r,k)=>`<div class="ab" style="left:60px;top:${385+k*104}px;width:1800px;height:92px;background:#151719;border-radius:6px"></div>${r.map((t,j)=>`<div class="ab" style="left:${[80,640,1420][j]}px;top:${405+k*104}px;font:700 42px 'JetBrains Mono'">${flip(t,k*.12+j*.05,k===4?'#00D1B2':'#FFD23F')}</div>`).join('')}`).join('')}
+   <div class="strip"><div class="mono" style="font-size:24px;margin-right:auto">LAST ORDER · ${esc(S.last)}*</div><div class="mono" style="font-size:24px;color:#FFD23F">Order at the counter ↓</div></div>`};},
+ counter(){const head=(t)=>`<div class="hdr"><div class="logo">ohm</div><div class="tag">${t}</div></div>`;const T=TYPES[S.type],c=calc();
+  const how=UI.how?`<div class="ov fade"><div class="h2">How fares are worked out</div><div class="p" style="color:#F4F1EA">• Diesel cost per km is split into vehicle EMI, fuel, crew, maintenance and depot/downtime, using placeholder Delhi figures.<br>• The Ohm fare is illustrative: diesel cost × about 0.7, a little lower for bigger fleets and longer contracts.<br>• Yearly km = fleet × daily km × 300 days. CO₂ uses a placeholder diesel factor per km.<br>• All figures are indicative, not a quote. Ohm will replace them with approved numbers.</div><div class="btn yel" data-act="ui:how" style="width:300px;height:100px">Close</div></div>`:'';
+  if(S.phase==='attract')return {key:'c-att'+UI.how,html:head('S2 · COUNTER · 32" TOUCH')+`<div class="ab" style="left:120px;top:170px"><div class="h1">What do you run?</div><div class="sub" style="margin-top:20px">Pick one. We'll price it the Ohm way.</div></div>
+   ${Object.entries(TYPES).map(([k,t],i)=>`<div class="card" data-act="type" data-arg="${k}" style="position:absolute;left:${120+i*570}px;top:460px;width:530px;height:420px;padding:44px;cursor:pointer;box-shadow:inset 0 0 0 3px #2C4258"><div>${k==='truck'?truckSvg('#FFD23F',200):busSvg('#00D1B2',200)}</div><div class="h3" style="margin-top:40px">${t.name}</div><div class="p" style="font-size:28px">${t.desc}</div></div>`).join('')}
+   <div class="btn ghost" data-act="ui:how" style="position:absolute;left:120px;top:940px;width:440px;height:84px;font-size:28px">How fares are worked out</div>${how}`};
+  if(S.phase==='order'){const max=Math.max(...c.parts.map(p=>p[1]));
+   return {key:'c-ord'+S.type+S.route+S.fleet+S.term+UI.how,html:head('YOUR ORDER · '+T.name.toUpperCase())+`<div class="ab" style="left:120px;top:140px;width:1000px">
+    <div class="ey" style="color:#00D1B2">ROUTE</div><div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:14px">${T.routes.map((r,i)=>`<div class="btn ${i===S.route?'teal':'ghost'}" data-act="route" data-arg="${i}" style="height:84px;font-size:26px">${esc(r[0])}</div>`).join('')}</div>
+    <div class="ey" style="color:#00D1B2;margin-top:44px">FLEET SIZE</div><div style="display:flex;align-items:center;gap:24px;margin-top:14px"><div class="btn ghost" data-act="fleetstep" data-arg="-1" style="width:100px;height:100px;font-size:56px;padding:0">−</div><div style="font:700 88px 'Space Grotesk';min-width:440px;text-align:center">${S.fleet} <span style="font-size:40px;color:#9AA5B1">${T.unit}</span></div><div class="btn ghost" data-act="fleetstep" data-arg="1" style="width:100px;height:100px;font-size:56px;padding:0">+</div></div>
+    <div class="ey" style="color:#00D1B2;margin-top:44px">CONTRACT</div><div style="display:flex;gap:16px;margin-top:14px">${TERMS.map(t=>`<div class="btn ${t===S.term?'teal':'ghost'}" data-act="term" data-arg="${t}" style="width:200px;height:84px;font-size:30px">${t} yrs</div>`).join('')}</div></div>
+    <div class="btn yel pulse" data-act="switch" style="position:absolute;left:120px;top:880px;width:760px;height:130px;font-size:48px">Switch to Ohm ⚡</div><div class="btn ghost" data-act="back" style="position:absolute;left:920px;top:895px;width:200px;height:100px;font-size:30px">Back</div>
+    <div class="card" style="position:absolute;left:1200px;top:140px;width:660px;height:870px;padding:40px"><div class="mono" style="color:#E5533D;font-weight:700;font-size:22px">YOUR DIESEL COST PER KM*</div>
+     ${c.parts.map(([k,v])=>`<div style="margin-top:22px"><div style="display:flex;justify-content:space-between;font:600 26px Inter"><span>${k}</span><span class="mono">₹ ${v.toFixed(1)}</span></div><div style="height:28px;background:#0B1B2B;border-radius:8px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${v/max*100}%;background:#E5533D;border-radius:8px;transition:width .4s"></div></div></div>`).join('')}
+     <div style="border-top:2px solid #2C4258;margin-top:34px;padding-top:24px;display:flex;justify-content:space-between;font:700 52px 'JetBrains Mono'"><span>=</span><span>₹ ${c.diesel.toFixed(0)}/km</span></div>
+     <div class="sm" style="margin-top:14px">5 bills · 5 vendors · your risk</div></div>${how}`};}
+  if(S.phase==='fare')return {key:'c-fare'+S.type+S.route+S.fleet+S.term,html:head('YOUR ORDER · OHM eMaaS')+`<div class="card" style="position:absolute;left:120px;top:140px;width:540px;height:870px;padding:40px;opacity:.45"><div class="mono" style="color:#E5533D;font-weight:700;font-size:22px">DIESEL</div><div style="font:700 80px 'Space Grotesk';margin-top:20px;text-decoration:line-through">₹ ${c.diesel.toFixed(0)}/km</div>${c.parts.map(([k])=>`<div class="p" style="font-size:26px;margin-top:16px">✕ ${k}</div>`).join('')}</div>
+   <div class="card fade" style="position:absolute;left:720px;top:140px;width:1140px;height:870px;padding:56px;background:#00D1B2;color:#0B1B2B"><div class="mono" style="font-weight:700;font-size:24px">ONE OHM FARE · ILLUSTRATIVE</div><div style="font:700 170px/1 'Space Grotesk';margin-top:20px">₹ ${c.ohm.toFixed(0)}<span style="font-size:70px">/km</span></div>
+    <div style="font:700 56px 'Space Grotesk';margin-top:20px">${c.pct}% lower cost per km*</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 30px;margin-top:34px;font:600 30px Inter">${['Switch e-bus or e-truck','Chargers + depot','Crew + maintenance','Uptime risk'].map(s=>`<div>✓ ${s}</div>`).join('')}</div>
+    <div style="display:flex;gap:40px;margin-top:36px;font:600 26px Inter"><div>Saves about<br><b style="font:700 48px 'Space Grotesk'">₹ ${c.save.toFixed(1)} cr/yr*</b></div><div>CO₂ avoided<br><b style="font:700 48px 'Space Grotesk'">${inr(c.co2)} t/yr*</b></div></div>
+    <div style="display:flex;gap:20px;margin-top:40px"><div class="btn" data-act="print" style="background:#0B1B2B;color:#fff;width:560px;height:110px;font-size:40px">Print my ticket →</div><div class="btn" data-act="back" style="box-shadow:inset 0 0 0 3px #0B1B2B;color:#0B1B2B;width:260px;height:110px;font-size:32px">Change</div></div></div>`};
+  return {key:'c-wait'+S.phase,html:head('S2 · COUNTER')+`<div class="ab fade" style="left:120px;top:300px;width:1500px"><div class="h1">Your ticket is at the till →</div><div class="sub" style="margin-top:30px">Next customer? This screen resets when they're done.</div></div>`};},
+ till(){const head=`<div class="hdr"><div class="logo">ohm</div><div class="tag">S3 · TILL · 22"</div></div>`;const T=TYPES[S.type],c=calc();
+  if(S.phase==='ticket'){const rows=[['FROM / TO',T.routes[S.route][0]],['FLEET',`${S.fleet} ${T.unit}`],['TERM',`${S.term} years`],['OHM FARE',`₹ ${c.ohm.toFixed(0)}/km*`],['COST / KM',`−${c.pct}%*`],['CO₂ AVOIDED',`~${inr(c.co2)} t/yr*`]];
+   return {key:'t-tk'+S.code,html:head+`<div class="ab" style="left:80px;top:170px" ><div class="h2">Your ticket is printing.</div></div>
+    <div class="ab" style="left:120px;top:330px;width:840px;height:1000px;overflow:hidden"><div class="printing" style="background:#FBF6E6;color:#0B1B2B;border-radius:20px;padding:48px;height:1000px">
+     <div class="mono" style="font-weight:700;font-size:30px">ohm · eMaaS TICKET</div><div style="height:3px;background:#0B1B2B;margin:20px 0 10px"></div>
+     ${rows.map(([a,b])=>`<div style="display:flex;gap:20px;padding:18px 0;border-bottom:1px dashed #c9c2ae"><span class="mono" style="width:240px;font-size:22px;color:#40546B;flex:none">${a}</span><span style="font:700 34px/1.2 'Space Grotesk'">${esc(b)}</span></div>`).join('')}
+     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:30px"><div><div class="mono" style="font-size:22px;color:#40546B">GIFT CODE</div><div class="mono" style="font:700 48px 'JetBrains Mono'">${esc(S.code)}</div><div class="mono" style="font-size:18px;color:#40546B;margin-top:10px">*Indicative, not a quote.</div></div>${qr(S.code,170)}</div></div></div>
+    <div class="btn yel" data-act="expert" style="position:absolute;left:80px;top:1440px;width:920px;height:130px;font-size:44px">Talk to a fleet expert →</div>
+    <div class="btn ghost" data-act="done" style="position:absolute;left:80px;top:1610px;width:920px;height:100px;font-size:34px">Done, take my ticket</div>`};}
+  if(S.phase==='lead')return {key:'t-lead'+S.code,html:head+`<div class="ab fade" style="left:80px;top:180px;width:920px"><div class="h2">Let's price your real routes.</div><div class="p" style="margin-top:16px">An Ohm fleet expert is at the desk now, or we'll call you after the expo.</div>
+    <div style="display:grid;gap:24px;margin-top:40px"><input class="field" name="name" placeholder="Name" autocomplete="off"><input class="field" name="company" placeholder="Company or transport authority" autocomplete="off"><input class="field" name="contact" placeholder="Phone or email" autocomplete="off"></div>
+    <label class="chk" style="margin-top:34px"><input type="checkbox" name="consent"><span>I agree to Ohm contacting me. My data is handled under Ohm's privacy policy.</span></label>
+    <div class="sm" data-v="err" style="color:#E5533D;margin-top:16px;min-height:30px"></div>
+    <div class="btn teal" data-act="submit" style="height:130px;margin-top:20px;font-size:44px">Book my consult</div><div class="btn ghost" data-act="done" style="height:100px;margin-top:24px;font-size:34px">Cancel</div></div>`};
+  if(S.phase==='thanks')return {key:'t-thx',html:head+`<div class="ab fade" style="left:80px;top:300px;width:920px"><div class="h1">Booked.</div><div class="sub" style="margin-top:30px">Our fleet team will reach you within 2 working days. Show your gift code at the counter.</div><div class="btn yel" data-act="done" style="height:120px;margin-top:80px">Done</div></div>`};
+  return {key:'t-att'+S.orders,html:head+`<div class="ab" style="left:80px;top:240px;width:920px"><div class="h1">Tickets print here.</div><div class="sub" style="margin-top:40px">Order a fleet at the counter. Your ticket, savings and gift code come out here.</div></div><div class="ab mono" style="left:80px;top:1500px;font-size:28px;color:#9AA5B1">ORDERS TODAY</div><div class="ab" style="left:80px;top:1540px;font:700 180px 'Space Grotesk';color:#00D1B2">${S.orders}</div>`};}
+};
+function collect(name,slot){if(name!=='submit'||!slot)return null;const q=n=>slot.querySelector(`[name="${n}"]`);const err=slot.querySelector('[data-v="err"]');
+  const d={name:q('name')?.value.trim(),company:q('company')?.value.trim(),contact:q('contact')?.value.trim(),consent:q('consent')?.checked?'yes':'no',fleet:''};
+  if(!d.contact){err.textContent='Add a phone or email.';return false;}if(d.consent!=='yes'){err.textContent='Tick the consent box to book.';return false;}return d;}
+const st=document.createElement('style');st.textContent=`.flip{display:inline-block;animation:flp .6s ease both;transform-origin:50% 50%}@keyframes flp{0%{transform:rotateX(90deg);opacity:0}100%{transform:none;opacity:1}}.printing{animation:prt 1.6s steps(12) both}@keyframes prt{from{transform:translateY(-100%)}to{transform:none}}@media (prefers-reduced-motion:reduce){.flip,.printing{animation:none}}`;document.head.appendChild(st);
+Shell({title:'Concept B · Buy Kilometres, Not Buses · working prototype',chan:'ohm-b',host:'counter',
+  screens:[{id:'board',label:'S1 Departure Board',size:'75" display',w:1920,h:1080},{id:'counter',label:'S2 Counter',size:'32" touch',w:1920,h:1080},{id:'till',label:'S3 Till + printer',size:'22" portrait touch',w:1080,h:1920}],
+  booth:boothStackPlusKiosk(['board','counter','till']),views:VIEWS,tick,act,collect,ui(n){if(n==='how')UI.how=!UI.how;}});
